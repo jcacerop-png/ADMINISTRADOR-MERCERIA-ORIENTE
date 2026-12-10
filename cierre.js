@@ -18,11 +18,18 @@ const CAJAS_CIERRE = [
 const MESES_CIERRE = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const cierreVista = { periodo: null };
 let cierreEnCurso = false;
+let cierreDescargaEnCurso = false;
 
 const nombreMesCierre = periodo => {
   const [anio, mes] = String(periodo).split("-");
-  return `${MESES_CIERRE[Number(mes) - 1]} ${anio}`;
+  return `${MESES_CIERRE[Number(mes) - 1] || mes} ${anio}`;
 };
+
+function ultimoDiaMes(periodo) {
+  const [anio, mes] = String(periodo).split("-").map(Number);
+  const ultimo = new Date(anio, mes, 0).getDate();
+  return `${periodo}-${String(ultimo).padStart(2, "0")}`;
+}
 
 // Meses que tienen ventas o cierre, más el mes actual. Del más nuevo al más viejo.
 function periodosCierre() {
@@ -42,6 +49,28 @@ function mesesVencidosSinCerrar() {
 
 function ventasDelPeriodo(periodo) {
   return adm.cashea.filter(v => periodoDe(v.fecha) === periodo);
+}
+
+// Garantiza todas las ventas del período al descargar un mes cerrado antiguo (aunque supere el límite inicial en memoria)
+async function obtenerVentasPeriodo(periodo, archivo) {
+  const locales = ventasDelPeriodo(periodo);
+  const activasLocales = locales.filter(v => v.estado !== "anulada").length;
+  const esperadas = archivo ? (Number(archivo.ventas) || 0) : 0;
+  if (archivo && esperadas > 0 && activasLocales < esperadas && typeof sb !== "undefined" && sb) {
+    try {
+      if (typeof asegurarSesion === "function") await asegurarSesion();
+      const { data, error } = await sb
+        .from("cashea_ventas")
+        .select("*")
+        .gte("fecha", `${periodo}-01`)
+        .lte("fecha", ultimoDiaMes(periodo))
+        .order("fecha", { ascending: true });
+      if (!error && Array.isArray(data) && data.length >= locales.length) {
+        return data;
+      }
+    } catch { /* respaldo con las ventas cargadas en memoria */ }
+  }
+  return locales;
 }
 
 // Totales por caja. Un mes cerrado usa el resumen guardado; un mes abierto se calcula con las ventas actuales.
@@ -86,6 +115,7 @@ function resumenCierre(periodo) {
 
 /* ---------- Pantalla ---------- */
 function pintarCierre() {
+  if (typeof cerrarMenuAcciones === "function") cerrarMenuAcciones();
   const selector = $("#cierrePeriodo");
   if (!selector) return;
   const periodos = periodosCierre();
@@ -93,31 +123,121 @@ function pintarCierre() {
   const p = cierreVista.periodo;
 
   selector.innerHTML = periodos.map(x =>
-    `<option value="${x}" ${x === p ? "selected" : ""}>${nombreMesCierre(x)}${mesCerrado(x) ? " · cerrado" : ""}</option>`).join("");
+    `<option value="${x}" ${x === p ? "selected" : ""}>${nombreMesCierre(x)}${mesCerrado(x) ? " · Cerrado" : " · Abierto"}</option>`).join("");
 
   const { archivo, filas, totales } = resumenCierre(p);
   const esFuturo = p > mesActualPeriodo();
+  const icoDescarga = typeof ICONOS_ACC !== "undefined" ? ICONOS_ACC.descargar : "";
+  const icoOpciones = typeof ICONOS_ACC !== "undefined" ? ICONOS_ACC.opciones : "⋮";
 
-  $("#cierreEstado").innerHTML = archivo
-    ? `<p><span class="pill-estado cobrada">Cerrado</span> <strong>${esc(nombreMesCierre(p))}</strong> · cerrado el ${esc(fechaHoraTxt(archivo.cerrado_en))} por ${esc(archivo.cerrado_por)} (${archivo.tipo === "manual" ? "a mano" : "automático, 11:59 p. m."}). Sus ventas ya no admiten cambios de datos: solo cobrar, anular y comprobar.</p>`
-    : `<p><span class="pill-estado pendiente">Abierto</span> <strong>${esc(nombreMesCierre(p))}</strong> · se cierra a las 11:59 p. m. del último día, o cuando lo cierres aquí.</p>`;
+  const txtExportar = $("#btnExportarCierreTxt");
+  if (txtExportar) {
+    txtExportar.textContent = archivo
+      ? `Descargar cierre · ${nombreMesCierre(p)}`
+      : `Exportar Excel · ${nombreMesCierre(p)}`;
+  }
 
-  const cuerpo = filas.map(f => `
-    <tr>
-      <td><strong>${esc(f.caja.nombre)}</strong></td>
-      <td>${f.ventas}</td>
-      <td>${f.anuladas}</td>
-      <td>${usd(f.total)}</td>
-      <td>${usd(f.inicial)}</td>
-      <td>${usd(f.descuento)}</td>
-      <td>${usd(f.liquidacion)}</td>
-    </tr>`).join("");
+  const estadoBox = $("#cierreEstado");
+  if (estadoBox) {
+    estadoBox.classList.toggle("es-cerrado", Boolean(archivo));
+    estadoBox.classList.toggle("es-abierto", !archivo);
+    estadoBox.innerHTML = archivo
+      ? `<div class="cierre-estado-row">
+          <div class="cierre-estado-info">
+            <div class="cierre-estado-cab">
+              <span class="pill-estado cobrada">Cerrado</span>
+              <strong>${esc(nombreMesCierre(p))}</strong>
+              <span class="pill-tipo ${archivo.tipo === "manual" ? "manual" : "auto"}">${archivo.tipo === "manual" ? "Cierre manual" : "Automático · 11:59 p. m."}</span>
+            </div>
+            <p class="cierre-estado-meta">Cerrado el <b>${esc(fechaHoraTxt(archivo.cerrado_en))}</b> por <b>${esc(archivo.cerrado_por)}</b>. Resumen archivado: sus ventas solo admiten cobro, comprobación o anulación.</p>
+          </div>
+          <div class="cierre-estado-acc">
+            <button type="button" class="btn sm cierre-estado-dl" data-cierre="exportar" data-periodo="${esc(p)}">
+              ${icoDescarga}
+              <span>Descargar cierre (.xlsx)</span>
+            </button>
+          </div>
+        </div>`
+      : `<div class="cierre-estado-row">
+          <div class="cierre-estado-info">
+            <div class="cierre-estado-cab">
+              <span class="pill-estado pendiente">Abierto</span>
+              <strong>${esc(nombreMesCierre(p))}</strong>
+            </div>
+            <p class="cierre-estado-meta">Se cierra automáticamente a las 11:59 p. m. del último día del mes (hora de Caracas), o manualmente cuando lo necesites.</p>
+          </div>
+          <div class="cierre-estado-acc">
+            <span class="cierre-chip">${esFuturo ? "Mes próximo" : p < mesActualPeriodo() ? "Mes vencido sin cerrar" : "Mes en curso"}</span>
+          </div>
+        </div>`;
+  }
+
+  const kpisBox = $("#cierreKpis");
+  if (kpisBox) {
+    const subVentas = `${totales.ventas} venta${totales.ventas === 1 ? "" : "s"}${totales.anuladas ? ` · ${totales.anuladas} anulada${totales.anuladas === 1 ? "" : "s"}` : ""}`;
+    const pctIni = totales.total > 0 ? `${Math.round((totales.inicial / totales.total) * 100)}% del total` : "Cobrado en tienda";
+    kpisBox.innerHTML = `
+      <div class="card kpi cierre-kpi">
+        <small>Total vendido</small>
+        <strong class="num-val">${usd(totales.total)}</strong>
+        <span>${esc(subVentas)}</span>
+      </div>
+      <div class="card kpi cierre-kpi">
+        <small>Inicial en caja</small>
+        <strong class="num-val">${usd(totales.inicial)}</strong>
+        <span>${esc(pctIni)}</span>
+      </div>
+      <div class="card kpi cierre-kpi">
+        <small>Descuentos Cashea</small>
+        <strong class="num-val">${usd(totales.descuento)}</strong>
+        <span>Pronto pago + plataforma</span>
+      </div>
+      <div class="card kpi cierre-kpi cierre-kpi-dest">
+        <small>Liquidación neta</small>
+        <strong class="num-val">${usd(totales.liquidacion)}</strong>
+        <span>${archivo ? "Resumen archivado" : "Neto por liquidar"}</span>
+      </div>`;
+  }
+
+  const cajasChip = $("#cierreCajasPeriodo");
+  if (cajasChip) {
+    cajasChip.textContent = `${nombreMesCierre(p)} · ${archivo ? "Cerrado" : "En vivo"}`;
+  }
+
+  const cuerpo = filas.map(f => {
+    const sinMov = f.ventas === 0 && f.anuladas === 0;
+    return `<tr class="${sinMov ? "fila-cero" : ""}">
+      <td><span class="caja-nombre">${esc(f.caja.nombre)}</span></td>
+      <td class="num">${f.ventas}</td>
+      <td class="num">${f.anuladas}</td>
+      <td class="num">${usd(f.total)}</td>
+      <td class="num">${usd(f.inicial)}</td>
+      <td class="num">${usd(f.descuento)}</td>
+      <td class="num"><strong>${usd(f.liquidacion)}</strong></td>
+    </tr>`;
+  }).join("");
   $("#cierreCajas").innerHTML = `
     <div class="tabla-scroll">
-      <table class="tabla-inv">
-        <thead><tr><th>Caja</th><th>Ventas</th><th>Anuladas</th><th>Total US$</th><th>Inicial US$</th><th>Descuentos US$</th><th>Liquidación US$</th></tr></thead>
+      <table class="tabla-inv cierre-tabla">
+        <thead><tr>
+          <th>Caja</th>
+          <th class="num">Ventas</th>
+          <th class="num">Anuladas</th>
+          <th class="num">Total US$</th>
+          <th class="num">Inicial US$</th>
+          <th class="num">Descuentos US$</th>
+          <th class="num">Liquidación US$</th>
+        </tr></thead>
         <tbody>${cuerpo}
-          <tr class="fila-total"><td><strong>TOTAL</strong></td><td><strong>${totales.ventas}</strong></td><td><strong>${totales.anuladas}</strong></td><td><strong>${usd(totales.total)}</strong></td><td><strong>${usd(totales.inicial)}</strong></td><td><strong>${usd(totales.descuento)}</strong></td><td><strong>${usd(totales.liquidacion)}</strong></td></tr>
+          <tr class="fila-total">
+            <td><strong>TOTAL</strong></td>
+            <td class="num"><strong>${totales.ventas}</strong></td>
+            <td class="num"><strong>${totales.anuladas}</strong></td>
+            <td class="num"><strong>${usd(totales.total)}</strong></td>
+            <td class="num"><strong>${usd(totales.inicial)}</strong></td>
+            <td class="num"><strong>${usd(totales.descuento)}</strong></td>
+            <td class="num"><strong>${usd(totales.liquidacion)}</strong></td>
+          </tr>
         </tbody>
       </table>
     </div>`;
@@ -131,25 +251,176 @@ function pintarCierre() {
     : "";
 
   const boton = $("#btnCerrarMes");
+  const botonTxt = $("#btnCerrarMesTxt");
   if (boton) {
     boton.hidden = Boolean(archivo) || esFuturo;
-    boton.textContent = `Cerrar ${nombreMesCierre(p)}`;
+    if (botonTxt) botonTxt.textContent = `Cerrar ${nombreMesCierre(p)}`;
+    else boton.textContent = `Cerrar ${nombreMesCierre(p)}`;
   }
 
   const historial = adm.cierres || [];
+  const archivoChip = $("#cierreArchivoConteo");
+  if (archivoChip) {
+    archivoChip.textContent = historial.length
+      ? `${historial.length} ${historial.length === 1 ? "mes archivado" : "meses archivados"}`
+      : "Sin archivo";
+  }
+
   $("#cierreArchivo").innerHTML = historial.length
-    ? `<div class="tabla-scroll"><table class="tabla-inv">
-        <thead><tr><th>Mes</th><th>Tipo</th><th>Cerrado por</th><th>Cerrado el</th><th>Ventas</th><th>Total US$</th></tr></thead>
-        <tbody>${historial.map(c => `<tr>
-          <td><strong>${esc(nombreMesCierre(c.periodo))}</strong></td>
-          <td>${c.tipo === "manual" ? "A mano" : "Automático"}</td>
-          <td>${esc(c.cerrado_por)}</td>
-          <td>${esc(fechaHoraTxt(c.cerrado_en))}</td>
-          <td>${Number(c.ventas) || 0}</td>
-          <td>${usd(c.total_usd)}</td>
-        </tr>`).join("")}</tbody>
+    ? `<div class="tabla-scroll"><table class="tabla-inv cierre-tabla cierre-tabla-archivo">
+        <thead><tr>
+          <th>Mes</th>
+          <th>Tipo</th>
+          <th>Cerrado por</th>
+          <th>Cerrado el</th>
+          <th class="num">Ventas</th>
+          <th class="num">Total US$</th>
+          <th class="col-acc-cierre">Acciones</th>
+        </tr></thead>
+        <tbody>${historial.map(c => {
+          const activo = c.periodo === p;
+          const nomMes = nombreMesCierre(c.periodo);
+          return `<tr class="${activo ? "fila-activa" : ""}">
+            <td>
+              <button type="button" class="cierre-mes-link" data-cierre="ver" data-periodo="${esc(c.periodo)}" title="Ver resumen de ${esc(nomMes)}">
+                <strong>${esc(nomMes)}</strong>
+                ${activo ? '<span class="cierre-viendo">Viendo</span>' : ""}
+              </button>
+            </td>
+            <td><span class="pill-tipo ${c.tipo === "manual" ? "manual" : "auto"}">${c.tipo === "manual" ? "Manual" : "Automático"}</span></td>
+            <td>${esc(c.cerrado_por)}</td>
+            <td class="nowrap">${esc(fechaHoraTxt(c.cerrado_en))}</td>
+            <td class="num">${Number(c.ventas) || 0}</td>
+            <td class="num"><strong>${usd(c.total_usd)}</strong></td>
+            <td class="col-acc-cierre">
+              <div class="cierre-row-acc">
+                <button type="button" class="btn-cierre-dl" data-cierre="exportar" data-periodo="${esc(c.periodo)}" title="Descargar cierre de ${esc(nomMes)} en Excel">
+                  ${icoDescarga}
+                  <span>Excel</span>
+                </button>
+                <button type="button" class="acc-trigger" data-cierre="menu" data-periodo="${esc(c.periodo)}" aria-haspopup="menu" aria-expanded="false" aria-label="Opciones de ${esc(nomMes)}" title="Opciones">
+                  ${icoOpciones}
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        }).join("")}</tbody>
       </table></div>`
-    : `<p class="muted" style="padding:14px 8px">Todavía no hay meses cerrados.</p>`;
+    : `<p class="muted cierre-vacio">Todavía no hay meses cerrados. Cuando cierres un mes aparecerá aquí con opción de descarga directa.</p>`;
+}
+
+function abrirMenuCierre(periodo, trigger) {
+  if (!periodo || typeof abrirMenuAcciones !== "function") return;
+  const archivo = (adm.cierres || []).find(c => c.periodo === periodo) || null;
+  const nomMes = nombreMesCierre(periodo);
+  const activo = cierreVista.periodo === periodo;
+  const ico = typeof ICONOS_ACC !== "undefined" ? ICONOS_ACC : {};
+  abrirMenuAcciones(trigger, {
+    titulo: nomMes,
+    subtitulo: archivo ? `${Number(archivo.ventas) || 0} ventas · ${usd(archivo.total_usd)}` : "Cierre mensual",
+    insignia: '<span class="pill-estado cobrada">Cerrado</span>',
+    items: [
+      {
+        accion: "exportar",
+        etiqueta: "Descargar cierre (Excel)",
+        detalle: `Cierre_Cashea_${periodo}.xlsx`,
+        icono: ico.descargar || "",
+        variante: "destacada",
+      },
+      {
+        accion: "imprimir",
+        etiqueta: "Imprimir / Guardar PDF",
+        detalle: "Resumen contable listo para imprimir",
+        icono: ico.imprimir || "",
+      },
+      { tipo: "sep" },
+      {
+        accion: "ver",
+        etiqueta: activo ? "Mostrando en pantalla" : "Ver resumen en pantalla",
+        detalle: activo ? "Ya estás viendo este período arriba" : "Cargar desglose por caja arriba",
+        icono: ico.ver || "",
+        deshabilitado: activo,
+      },
+    ],
+    alElegir: (item) => {
+      if (item.accion === "exportar") return exportarCierre(periodo, null);
+      if (item.accion === "imprimir") return imprimirCierre(periodo);
+      if (item.accion === "ver") return verPeriodoCierre(periodo);
+    },
+  });
+}
+
+function verPeriodoCierre(periodo) {
+  if (!periodo) return;
+  cierreVista.periodo = periodo;
+  pintarCierre();
+  const vista = $('[data-view="cierre"]');
+  if (vista) vista.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ---------- Imprimir / Guardar PDF ---------- */
+function imprimirCierre(periodoParam) {
+  const periodo = periodoParam || cierreVista.periodo;
+  if (!periodo) return;
+  const { archivo, filas, totales } = resumenCierre(periodo);
+  let area = $("#cierrePrintArea");
+  if (!area) {
+    area = document.createElement("div");
+    area.id = "cierrePrintArea";
+    area.className = "cierre-print-area";
+    document.body.appendChild(area);
+  }
+  const estadoTxt = archivo
+    ? `Cerrado el ${fechaHoraTxt(archivo.cerrado_en)} por ${archivo.cerrado_por} (${archivo.tipo === "manual" ? "manual" : "automático"})`
+    : "Mes abierto · corte parcial";
+  area.innerHTML = `
+    <div class="cp-head">
+      <div>
+        <div class="cp-brand">MERCERÍA ORIENTE · CASHEA</div>
+        <h1>Cierre de mes · ${esc(nombreMesCierre(periodo))}</h1>
+        <p>${esc(estadoTxt)}</p>
+      </div>
+      <div class="cp-meta">
+        <span>Período: <strong>${esc(periodo)}</strong></span>
+        <span>Generado: ${esc(fechaHoraTxt(new Date().toISOString()))}</span>
+        <span>Usuario: ${esc(adm.usuaria || "—")}</span>
+      </div>
+    </div>
+    <div class="cp-kpis">
+      <div><small>Total vendido</small><strong>${usd(totales.total)}</strong><span>${totales.ventas} ventas · ${totales.anuladas} anuladas</span></div>
+      <div><small>Inicial en caja</small><strong>${usd(totales.inicial)}</strong></div>
+      <div><small>Descuentos Cashea</small><strong>${usd(totales.descuento)}</strong></div>
+      <div><small>Liquidación neta</small><strong>${usd(totales.liquidacion)}</strong></div>
+    </div>
+    <h2>Resumen por caja</h2>
+    <table class="cp-table">
+      <thead><tr>
+        <th>Caja</th><th class="num">Ventas</th><th class="num">Anuladas</th>
+        <th class="num">Total US$</th><th class="num">Inicial US$</th>
+        <th class="num">Descuentos US$</th><th class="num">Liquidación US$</th>
+      </tr></thead>
+      <tbody>
+        ${filas.map(f => `<tr>
+          <td><strong>${esc(f.caja.nombre)}</strong></td>
+          <td class="num">${f.ventas}</td>
+          <td class="num">${f.anuladas}</td>
+          <td class="num">${usd(f.total)}</td>
+          <td class="num">${usd(f.inicial)}</td>
+          <td class="num">${usd(f.descuento)}</td>
+          <td class="num"><strong>${usd(f.liquidacion)}</strong></td>
+        </tr>`).join("")}
+        <tr class="cp-total">
+          <td><strong>TOTAL</strong></td>
+          <td class="num"><strong>${totales.ventas}</strong></td>
+          <td class="num"><strong>${totales.anuladas}</strong></td>
+          <td class="num"><strong>${usd(totales.total)}</strong></td>
+          <td class="num"><strong>${usd(totales.inicial)}</strong></td>
+          <td class="num"><strong>${usd(totales.descuento)}</strong></td>
+          <td class="num"><strong>${usd(totales.liquidacion)}</strong></td>
+        </tr>
+      </tbody>
+    </table>`;
+  window.print();
 }
 
 /* ---------- Cierre ---------- */
@@ -207,7 +478,7 @@ const bordeXL = {
 };
 const rellenoXL = argb => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 
-function encabezadoBloqueXL(ws, periodo, columnas) {
+function encabezadoBloqueXL(ws, periodo, columnas, archivo = null) {
   ws.mergeCells(1, 1, 1, columnas);
   const titulo = ws.getCell(1, 1);
   titulo.value = "MERCERÍA ORIENTE · CASHEA";
@@ -218,12 +489,17 @@ function encabezadoBloqueXL(ws, periodo, columnas) {
 
   ws.mergeCells(2, 1, 2, columnas);
   const subtitulo = ws.getCell(2, 1);
-  subtitulo.value = `Cierre de ventas · ${nombreMesCierre(periodo)} (${periodo})`;
+  subtitulo.value = archivo
+    ? `Cierre oficial · ${nombreMesCierre(periodo)} (${periodo})`
+    : `Corte de ventas (mes abierto) · ${nombreMesCierre(periodo)} (${periodo})`;
   subtitulo.font = { bold: true, size: 11, color: { argb: XL.azul } };
 
   ws.mergeCells(3, 1, 3, columnas);
   const generado = ws.getCell(3, 1);
-  generado.value = `Generado el ${fechaHoraTxt(new Date().toISOString())} por ${adm.usuaria || "—"}`;
+  const infoCierre = archivo
+    ? `Cerrado el ${fechaHoraTxt(archivo.cerrado_en)} por ${archivo.cerrado_por} · `
+    : "";
+  generado.value = `${infoCierre}Descargado el ${fechaHoraTxt(new Date().toISOString())} por ${adm.usuaria || "—"}`;
   generado.font = { italic: true, size: 9, color: { argb: XL.grisTexto } };
 }
 
@@ -240,10 +516,10 @@ function encabezadoTablaXL(ws, fila, titulos) {
   fijas.height = 32;
 }
 
-function hojaResumenXL(libro, periodo, filas, totales) {
+function hojaResumenXL(libro, periodo, filas, totales, archivo = null) {
   const ws = libro.addWorksheet("Resumen");
   const columnas = ["Caja", "Ventas", "Anuladas", "Total (US$)", "Inicial (US$)", "Descuentos (US$)", "Liquidación (US$)"];
-  encabezadoBloqueXL(ws, periodo, columnas.length);
+  encabezadoBloqueXL(ws, periodo, columnas.length, archivo);
   encabezadoTablaXL(ws, 5, columnas);
   ws.columns = [{ width: 26 }, { width: 10 }, { width: 11 }, { width: 16 }, { width: 16 }, { width: 18 }, { width: 18 }];
 
@@ -281,14 +557,14 @@ function hojaResumenXL(libro, periodo, filas, totales) {
   ws.views = [{ state: "frozen", ySplit: 5 }];
 }
 
-function hojaCajaXL(libro, periodo, caja) {
+function hojaCajaXL(libro, periodo, caja, listaPeriodo = null, archivo = null) {
   const ws = libro.addWorksheet(caja.hoja);
   const columnas = [
     "Nº", "Fecha", "Factura Fiscal", "Factura Cashea", "Nombre", "Apellido", "Cédula", "Monto total (US$)", "Tasa BCV de venta (Bs)",
     "Método de pago (inicial)", "Inicial (US$)", "Financiado (US$)", "Descuentos (US$)", "Liquidación (US$)",
     "Estado", "Pago de Cashea (Bs)", "Resultado de la comprobación", "Detalles",
   ];
-  encabezadoBloqueXL(ws, periodo, columnas.length);
+  encabezadoBloqueXL(ws, periodo, columnas.length, archivo);
   encabezadoTablaXL(ws, 5, columnas);
   ws.columns = [
     { width: 6 }, { width: 12 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 14 },
@@ -299,7 +575,8 @@ function hojaCajaXL(libro, periodo, caja) {
   const fiscalDe = v => (typeof facturaFiscalDe === "function" ? facturaFiscalDe(v) : String(v.factura_fiscal || v.factura || ""));
   const casheaDe = v => (typeof facturaCasheaDe === "function" ? facturaCasheaDe(v) : String(v.factura_cashea || ""));
 
-  const lista = ventasDelPeriodo(periodo)
+  const origen = Array.isArray(listaPeriodo) ? listaPeriodo : ventasDelPeriodo(periodo);
+  const lista = origen
     .filter(v => v.tienda === caja.clave)
     .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : fiscalDe(a).localeCompare(fiscalDe(b), "es")));
 
@@ -408,11 +685,12 @@ function descargarArchivo(blob, nombre) {
 }
 
 // Respaldo sin formato, por si ExcelJS no cargó
-function exportarCierreSimple(periodo) {
+function exportarCierreSimple(periodo, listaPeriodo = null) {
   const libro = XLSX.utils.book_new();
   const { filas, totales } = resumenCierre(periodo);
   const fiscalDe = v => (typeof facturaFiscalDe === "function" ? facturaFiscalDe(v) : String(v.factura_fiscal || v.factura || ""));
   const casheaDe = v => (typeof facturaCasheaDe === "function" ? facturaCasheaDe(v) : String(v.factura_cashea || ""));
+  const origen = Array.isArray(listaPeriodo) ? listaPeriodo : ventasDelPeriodo(periodo);
   const resumen = [
     ["Caja", "Ventas", "Anuladas", "Total (US$)", "Inicial (US$)", "Descuentos (US$)", "Liquidación (US$)"],
     ...filas.map(f => [f.caja.nombre, f.ventas, f.anuladas, f.total, f.inicial, f.descuento, f.liquidacion]),
@@ -420,7 +698,7 @@ function exportarCierreSimple(periodo) {
   ];
   XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet(resumen), "Resumen");
   CAJAS_CIERRE.forEach(caja => {
-    const filasCaja = ventasDelPeriodo(periodo).filter(v => v.tienda === caja.clave).map(v => {
+    const filasCaja = origen.filter(v => v.tienda === caja.clave).map(v => {
       const c = calculoCashea(v);
       const r = compararCashea(v);
       return [fechaTxt(v.fecha), fiscalDe(v), casheaDe(v), v.nombre, v.apellido, v.cedula || "", Number(v.monto_total_usd) || 0,
@@ -434,28 +712,43 @@ function exportarCierreSimple(periodo) {
   XLSX.writeFile(libro, `Cierre_Cashea_${periodo}.xlsx`);
 }
 
-async function exportarCierre() {
-  const periodo = cierreVista.periodo;
-  if (!periodo) return;
-  if (typeof ExcelJS === "undefined") {
-    toast("No cargó el formato contable de Excel: se exporta una versión simple.");
-    return exportarCierreSimple(periodo);
+async function exportarCierre(periodoParam = null, btnOrigen = null) {
+  const periodo = periodoParam || cierreVista.periodo;
+  if (!periodo || cierreDescargaEnCurso) return;
+  cierreDescargaEnCurso = true;
+  const spanBtn = btnOrigen ? btnOrigen.querySelector("span") : null;
+  const txtOrig = spanBtn ? spanBtn.textContent : (btnOrigen ? btnOrigen.textContent : "");
+  if (btnOrigen) {
+    btnOrigen.disabled = true;
+    if (spanBtn) spanBtn.textContent = "Generando…";
   }
   try {
+    const { archivo, filas, totales } = resumenCierre(periodo);
+    const listaPeriodo = await obtenerVentasPeriodo(periodo, archivo);
+    if (typeof ExcelJS === "undefined") {
+      toast("No cargó el formato contable de Excel: se exporta una versión simple.");
+      exportarCierreSimple(periodo, listaPeriodo);
+      return;
+    }
     const libro = new ExcelJS.Workbook();
     libro.creator = "Mercería Oriente";
     libro.created = new Date();
-    const { filas, totales } = resumenCierre(periodo);
-    hojaResumenXL(libro, periodo, filas, totales);
-    CAJAS_CIERRE.forEach(caja => hojaCajaXL(libro, periodo, caja));
+    hojaResumenXL(libro, periodo, filas, totales, archivo);
+    CAJAS_CIERRE.forEach(caja => hojaCajaXL(libro, periodo, caja, listaPeriodo, archivo));
     const buffer = await libro.xlsx.writeBuffer();
     descargarArchivo(
       new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
       `Cierre_Cashea_${periodo}.xlsx`
     );
-    toast(`Excel de ${nombreMesCierre(periodo)} listo.`);
+    toast(`${archivo ? "Cierre" : "Excel"} de ${nombreMesCierre(periodo)} descargado.`);
   } catch (err) {
     toast("No se pudo crear el Excel: " + (err.message || "error"));
+  } finally {
+    cierreDescargaEnCurso = false;
+    if (btnOrigen && btnOrigen.isConnected) {
+      btnOrigen.disabled = false;
+      if (spanBtn) spanBtn.textContent = txtOrig;
+    }
   }
 }
 
@@ -469,7 +762,12 @@ document.addEventListener("change", (e) => {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-cierre]");
   if (!b) return;
-  if (b.dataset.cierre === "exportar") return exportarCierre();
-  if (b.dataset.cierre === "cerrar") return cerrarMesManual();
-  if (b.dataset.cierre === "vencidos") return cerrarMesesVencidos();
+  const accion = b.dataset.cierre;
+  const periodo = b.dataset.periodo || cierreVista.periodo;
+  if (accion === "exportar") return exportarCierre(periodo, b);
+  if (accion === "imprimir") return imprimirCierre(periodo);
+  if (accion === "ver") return verPeriodoCierre(periodo);
+  if (accion === "menu") return abrirMenuCierre(periodo, b);
+  if (accion === "cerrar") return cerrarMesManual();
+  if (accion === "vencidos") return cerrarMesesVencidos();
 });

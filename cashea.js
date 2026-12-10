@@ -234,6 +234,7 @@ function casheaFiltradas() {
 
 /* ---------- Pantalla ---------- */
 function pintarCashea() {
+  if (typeof cerrarMenuAcciones === "function") cerrarMenuAcciones();
   const sumar = (arr, f) => arr.reduce((s, x) => s + (Number(f(x)) || 0), 0);
   const base = casheaDeTienda();
   const todas = base.map(v => ({ v, c: calculoCashea(v), r: compararCashea(v) }));
@@ -264,11 +265,24 @@ function pintarCashea() {
   $("#casheaResumen").textContent = lista.length
     ? `${lista.length} venta(s) · inicial en caja ${bsTxt(redondeo2(sumar(activasLista, x => x.c.inicialBs)))} · liquidación esperada ${usd(redondeo2(sumar(activasLista, x => x.c.liquidacionUsd)))} (${bsTxt(redondeo2(sumar(activasLista, x => x.c.liquidacionBsVenta)))})`
     : "";
-  const columnas = ["Facturas", "Día", ...(mostrarTienda ? ["Tienda"] : []), "Cliente", "Cédula", "Total", "Inicial en caja", "Financiado", "Liquidación esperada", "Pago de Cashea", "Estado", "Acciones"];
+  const columnas = [
+    { txt: "Facturas" },
+    { txt: "Día" },
+    ...(mostrarTienda ? [{ txt: "Tienda" }] : []),
+    { txt: "Cliente" },
+    { txt: "Cédula" },
+    { txt: "Total", cls: "num" },
+    { txt: "Inicial en caja", cls: "num" },
+    { txt: "Financiado", cls: "num" },
+    { txt: "Liquidación esperada", cls: "num" },
+    { txt: "Pago de Cashea" },
+    { txt: "Estado" },
+    { txt: "Opciones", cls: "col-acc" },
+  ];
   $("#casheaTabla").innerHTML = lista.length
     ? `<div class="cs-desk">
-        <table class="tabla-inv">
-          <thead><tr>${columnas.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+        <table class="tabla-inv cs-tabla">
+          <thead><tr>${columnas.map(c => `<th${c.cls ? ` class="${c.cls}"` : ""}>${c.txt}</th>`).join("")}</tr></thead>
           <tbody>${lista.map(x => filaCashea(x.v, x.c, x.r, mostrarTienda)).join("")}</tbody>
         </table>
       </div>
@@ -278,17 +292,90 @@ function pintarCashea() {
         : "Todavía no hay ventas Cashea registradas. Usa “+ Nueva venta”."}</p>`;
 }
 
-// Acciones según el estado: pendiente (todas), cobrada o anulada (solo Detalle)
-function botonesCashea(v) {
+// Botón compacto de opciones (⋮) que despliega el menú contextual de la venta sin sobrecargar la fila
+function botonOpcionesCashea(v) {
   const id = esc(v.id);
-  const b = [`<button class="btn ghost sm" data-cashea="detalle" data-id="${id}">Detalle</button>`];
+  const fiscal = facturaFiscalDe(v) || "sin número";
+  const ico = typeof ICONOS_ACC !== "undefined" ? ICONOS_ACC.opciones : "⋮";
+  return `<button type="button" class="acc-trigger" data-cashea="menu" data-id="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opciones de factura ${esc(fiscal)}" title="Opciones">${ico}</button>`;
+}
+
+function abrirMenuCashea(id, trigger) {
+  const v = adm.cashea.find(x => x.id === id);
+  if (!v || typeof abrirMenuAcciones !== "function") return;
+  const fiscal = facturaFiscalDe(v) || "Sin factura";
+  const cerrado = mesCerrado(periodoDe(v.fecha));
+  const ico = typeof ICONOS_ACC !== "undefined" ? ICONOS_ACC : {};
+  const items = [
+    {
+      accion: "detalle",
+      etiqueta: "Ver detalle",
+      detalle: "Desglose completo y fotos de factura",
+      icono: ico.ver || "",
+    },
+  ];
   if (v.estado === "pendiente") {
-    b.push(`<button class="btn sm" data-cashea="comprobar" data-id="${id}">Comprobar</button>`);
-    b.push(`<button class="btn ghost sm" data-cashea="estado" data-id="${id}" data-estado="cobrada">Marcar cobrada</button>`);
-    if (!mesCerrado(periodoDe(v.fecha))) b.push(`<button class="btn ghost sm" data-cashea="editar" data-id="${id}">Editar</button>`);
-    b.push(`<button class="btn ghost sm anular" data-cashea="estado" data-id="${id}" data-estado="anulada">Anular</button>`);
+    items.push(
+      {
+        accion: "comprobar",
+        etiqueta: "Comprobar pago",
+        detalle: "Registrar pago recibido en Bs",
+        icono: ico.comprobar || "",
+        variante: "destacada",
+      },
+      {
+        accion: "cobrada",
+        etiqueta: "Marcar cobrada",
+        detalle: "Confirmar cobro definitivo",
+        icono: ico.cobrada || "",
+        variante: "exito",
+      },
+      cerrado
+        ? {
+            accion: "editar",
+            etiqueta: "Editar venta",
+            detalle: "Bloqueado · mes cerrado",
+            icono: ico.candado || "",
+            deshabilitado: true,
+          }
+        : {
+            accion: "editar",
+            etiqueta: "Editar venta",
+            detalle: "Modificar datos o fotos",
+            icono: ico.editar || "",
+          },
+      { tipo: "sep" },
+      {
+        accion: "anulada",
+        etiqueta: "Anular venta",
+        detalle: "Conserva historial sin sumar",
+        icono: ico.anular || "",
+        variante: "peligro",
+      }
+    );
+  } else {
+    items.push(
+      { tipo: "sep" },
+      {
+        tipo: "nota",
+        texto: v.estado === "cobrada" ? "Venta cobrada · solo lectura" : "Venta anulada · solo lectura",
+      }
+    );
   }
-  return b.join("");
+
+  abrirMenuAcciones(trigger, {
+    titulo: `Fiscal ${fiscal}`,
+    subtitulo: `${v.nombre || ""} ${v.apellido || ""}`.trim(),
+    insignia: `<span class="pill-estado ${esc(v.estado)}">${ESTADOS_CASHEA[v.estado] || esc(v.estado)}</span>`,
+    items,
+    alElegir: (item) => {
+      if (item.accion === "detalle") return abrirDetalleCashea(v.id);
+      if (item.accion === "comprobar") return abrirComprobarCashea(v.id);
+      if (item.accion === "editar") return abrirFormCashea(v.id);
+      if (item.accion === "cobrada") return cambiarEstadoCashea(v.id, "cobrada");
+      if (item.accion === "anulada") return cambiarEstadoCashea(v.id, "anulada");
+    },
+  });
 }
 
 function celdaPagoCashea(r) {
@@ -305,17 +392,17 @@ function filaCashea(v, c, r, mostrarTienda) {
       <div><small class="muted">Fiscal:</small> <strong>${esc(fiscal || "—")}</strong></div>
       <div><small class="muted">Cashea:</small> <strong>${esc(casheaNum || "—")}</strong></div>
     </td>
-    <td>${esc(fechaTxt(v.fecha))}</td>
+    <td class="nowrap">${esc(fechaTxt(v.fecha))}</td>
     ${mostrarTienda ? `<td><span class="pill-tienda">${esc(TIENDAS_CASHEA[v.tienda] || v.tienda)}</span></td>` : ""}
     <td>${esc(v.nombre)} ${esc(v.apellido)}</td>
-    <td>${esc(v.cedula || "—")}</td>
-    <td>${usd(v.monto_total_usd)}<br><small class="muted">${bsTxt(c.totalBs)}</small></td>
-    <td>${usd(c.inicialUsd)} <small class="muted">(${pctTexto(c.pctInicial)}%)</small><br><small class="muted">${bsTxt(c.inicialBs)}</small></td>
-    <td>${usd(c.financiadoUsd)} <small class="muted">(${pctTexto(c.pctFinanciado)}%)</small><br><small class="muted">${bsTxt(c.financiadoBs)}</small></td>
-    <td><strong>${usd(c.liquidacionUsd)}</strong><br><small class="muted">${bsTxt(c.liquidacionBsVenta)}</small></td>
+    <td class="nowrap">${esc(v.cedula || "—")}</td>
+    <td class="num">${usd(v.monto_total_usd)}<br><small class="muted">${bsTxt(c.totalBs)}</small></td>
+    <td class="num">${usd(c.inicialUsd)} <small class="muted">(${pctTexto(c.pctInicial)}%)</small><br><small class="muted">${bsTxt(c.inicialBs)}</small></td>
+    <td class="num">${usd(c.financiadoUsd)} <small class="muted">(${pctTexto(c.pctFinanciado)}%)</small><br><small class="muted">${bsTxt(c.financiadoBs)}</small></td>
+    <td class="num"><strong>${usd(c.liquidacionUsd)}</strong><br><small class="muted">${bsTxt(c.liquidacionBsVenta)}</small></td>
     <td>${celdaPagoCashea(r)}<br>${pillCompCashea(v)}</td>
     <td><span class="pill-estado ${esc(v.estado)}">${ESTADOS_CASHEA[v.estado] || esc(v.estado)}</span></td>
-    <td><div class="acc-fila">${botonesCashea(v)}</div></td>
+    <td class="col-acc">${botonOpcionesCashea(v)}</td>
   </tr>`;
 }
 
@@ -331,7 +418,10 @@ function tarjetaCashea(v, c, r, mostrarTienda) {
         ${casheaNum ? `<small style="display:block;font-weight:700">Cashea: ${esc(casheaNum)}</small>` : ""}
         <small>${esc(subtitulo)}</small>
       </div>
-      <span class="pill-estado ${estado}">${ESTADOS_CASHEA[v.estado] || estado}</span>
+      <div class="cs-card-cab-der">
+        <span class="pill-estado ${estado}">${ESTADOS_CASHEA[v.estado] || estado}</span>
+        ${botonOpcionesCashea(v)}
+      </div>
     </header>
     <p class="cs-cliente">${esc(v.nombre)} ${esc(v.apellido)}${v.cedula ? ` · <small class="muted">${esc(v.cedula)}</small>` : ""}</p>
     <dl class="cs-datos">
@@ -341,7 +431,6 @@ function tarjetaCashea(v, c, r, mostrarTienda) {
       <div><dt>Liquidación esperada</dt><dd>${usd(c.liquidacionUsd)}</dd><dd class="sub">${bsTxt(c.liquidacionBsVenta)}</dd></div>
       <div><dt>Pago de Cashea</dt><dd>${r ? bsTxt(r.recibidoBs) : "Sin comprobar"}</dd><dd class="sub">${pillCompCashea(v)}</dd></div>
     </dl>
-    <div class="acc-fila">${botonesCashea(v)}</div>
   </article>`;
 }
 
@@ -1077,6 +1166,7 @@ document.addEventListener("click", (e) => {
   if (t.closest("[data-cerrar]") && t.closest("#formCashea")) return cerrarModal();
   const b = t.closest("[data-cashea]");
   if (!b) return;
+  if (b.dataset.cashea === "menu") return abrirMenuCashea(b.dataset.id, b);
   if (b.dataset.cashea === "nueva") return abrirFormCashea(null);
   if (b.dataset.cashea === "editar") return abrirFormCashea(b.dataset.id);
   if (b.dataset.cashea === "detalle") return abrirDetalleCashea(b.dataset.id);

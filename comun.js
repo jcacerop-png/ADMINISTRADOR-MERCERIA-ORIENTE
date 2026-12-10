@@ -43,6 +43,7 @@ function toast(msg) {
 }
 
 function abrirModal() {
+  if (typeof cerrarMenuAcciones === "function") cerrarMenuAcciones();
   $("#modal").hidden = false;
   document.body.classList.add("lock");
 }
@@ -307,13 +308,193 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  const v = $("#visor");
-  if (v && !v.hidden) return cerrarZoom();
-  if (!$("#modal").hidden) cerrarModal();
+  if (e.key === "Escape") {
+    const v = $("#visor");
+    if (v && !v.hidden) return cerrarZoom();
+    const mAcc = $("#menuAcciones");
+    if (mAcc && !mAcc.hidden) return cerrarMenuAcciones(true);
+    if (!$("#modal").hidden) cerrarModal();
+    return;
+  }
+  const mAcc = $("#menuAcciones");
+  if (!mAcc || mAcc.hidden) return;
+  if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
+    const items = $$('[role="menuitem"]:not(:disabled)', mAcc);
+    if (!items.length) return;
+    e.preventDefault();
+    const actual = items.indexOf(document.activeElement);
+    let sig = 0;
+    if (e.key === "ArrowDown") sig = actual < 0 ? 0 : (actual + 1) % items.length;
+    else if (e.key === "ArrowUp") sig = actual <= 0 ? items.length - 1 : actual - 1;
+    else if (e.key === "Home") sig = 0;
+    else if (e.key === "End") sig = items.length - 1;
+    items[sig].focus();
+  }
 });
 
 aplicarTema(localStorage.getItem("mo_tema") === "claro" ? "claro" : "oscuro");
+
+/* =========================================================
+   Iconos SVG ligeros y menú desplegable flotante de acciones.
+   Se posiciona con position: fixed en el body para evitar
+   recortes dentro de tablas con desplazamiento horizontal.
+   ========================================================= */
+const ICONOS_ACC = {
+  opciones: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.75" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.75" fill="currentColor" stroke="none"/></svg>',
+  ver: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  comprobar: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 12.2l2 2 4.2-4.4"/></svg>',
+  cobrada: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+  editar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  candado: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  anular: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+  descargar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  imprimir: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>',
+  calendario: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
+};
+
+const menuAccEstado = { trigger: null, fila: null, items: [], alElegir: null };
+
+function obtenerMenuAcciones() {
+  let el = $("#menuAcciones");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "menuAcciones";
+    el.className = "acc-menu";
+    el.setAttribute("role", "menu");
+    el.hidden = true;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function cerrarMenuAcciones(devolverFoco = false) {
+  const el = $("#menuAcciones");
+  const prevTrigger = menuAccEstado.trigger;
+  if (el) {
+    el.classList.remove("visible", "hacia-arriba");
+    el.hidden = true;
+    el.innerHTML = "";
+  }
+  if (menuAccEstado.trigger) {
+    menuAccEstado.trigger.classList.remove("abierto");
+    menuAccEstado.trigger.setAttribute("aria-expanded", "false");
+  }
+  if (menuAccEstado.fila) {
+    menuAccEstado.fila.classList.remove("menu-activo");
+  }
+  menuAccEstado.trigger = null;
+  menuAccEstado.fila = null;
+  menuAccEstado.items = [];
+  menuAccEstado.alElegir = null;
+  if (devolverFoco && prevTrigger && prevTrigger.isConnected) {
+    prevTrigger.focus();
+  }
+}
+
+function abrirMenuAcciones(trigger, { titulo = "", subtitulo = "", insignia = "", items = [], alElegir = null } = {}) {
+  if (!trigger) return;
+  if (menuAccEstado.trigger === trigger) {
+    cerrarMenuAcciones(false);
+    return;
+  }
+  cerrarMenuAcciones(false);
+
+  const el = obtenerMenuAcciones();
+  const cab = (titulo || subtitulo || insignia)
+    ? `<div class="acc-menu-cab">
+        <div class="acc-menu-cab-txt">
+          ${titulo ? `<strong>${esc(titulo)}</strong>` : ""}
+          ${subtitulo ? `<small>${esc(subtitulo)}</small>` : ""}
+        </div>
+        ${insignia || ""}
+      </div>`
+    : "";
+
+  const cuerpo = items.map((it, idx) => {
+    if (it.tipo === "sep") return `<div class="acc-menu-sep" role="separator"></div>`;
+    if (it.tipo === "nota") return `<div class="acc-menu-nota">${esc(it.texto || "")}</div>`;
+    const cls = ["acc-menu-item", it.variante || ""].filter(Boolean).join(" ");
+    return `<button type="button" class="${cls}" role="menuitem" data-acc-item="${idx}" ${it.deshabilitado ? "disabled" : ""}>
+      <span class="acc-menu-ico">${it.icono || ""}</span>
+      <span class="acc-menu-lbl">
+        <strong>${esc(it.etiqueta || "")}</strong>
+        ${it.detalle ? `<small>${esc(it.detalle)}</small>` : ""}
+      </span>
+    </button>`;
+  }).join("");
+
+  el.innerHTML = `${cab}<div class="acc-menu-lista">${cuerpo}</div>`;
+  el.classList.remove("visible", "hacia-arriba");
+  el.style.visibility = "hidden";
+  el.hidden = false;
+
+  const btnRect = trigger.getBoundingClientRect();
+  const menuRect = el.getBoundingClientRect();
+  const margen = 12;
+  const espacioAbajo = window.innerHeight - btnRect.bottom - margen;
+  const espacioArriba = btnRect.top - margen;
+  const abrirArriba = espacioAbajo < menuRect.height + 6 && espacioArriba > espacioAbajo;
+
+  let left = btnRect.right - menuRect.width;
+  if (left < margen) left = margen;
+  if (left + menuRect.width > window.innerWidth - margen) {
+    left = Math.max(margen, window.innerWidth - menuRect.width - margen);
+  }
+
+  let top = abrirArriba
+    ? btnRect.top - menuRect.height - 6
+    : btnRect.bottom + 6;
+  if (top < margen) top = margen;
+  if (top + menuRect.height > window.innerHeight - margen) {
+    top = Math.max(margen, window.innerHeight - menuRect.height - margen);
+  }
+
+  el.style.left = `${Math.round(left)}px`;
+  el.style.top = `${Math.round(top)}px`;
+  el.classList.toggle("hacia-arriba", abrirArriba);
+  el.style.visibility = "";
+  void el.offsetHeight;
+  el.classList.add("visible");
+
+  const fila = trigger.closest("tr, .cs-card");
+  trigger.classList.add("abierto");
+  trigger.setAttribute("aria-expanded", "true");
+  if (fila) fila.classList.add("menu-activo");
+
+  menuAccEstado.trigger = trigger;
+  menuAccEstado.fila = fila;
+  menuAccEstado.items = items;
+  menuAccEstado.alElegir = alElegir;
+}
+
+document.addEventListener("click", (e) => {
+  const mAcc = $("#menuAcciones");
+  if (!mAcc || mAcc.hidden) return;
+  const itemBtn = e.target.closest("#menuAcciones [data-acc-item]");
+  if (itemBtn) {
+    if (itemBtn.disabled) return;
+    const idx = Number(itemBtn.dataset.accItem);
+    const item = menuAccEstado.items[idx];
+    const cb = menuAccEstado.alElegir;
+    cerrarMenuAcciones(false);
+    if (item && typeof cb === "function") cb(item);
+    return;
+  }
+  if (e.target.closest("#menuAcciones") || e.target.closest(".acc-trigger")) return;
+  cerrarMenuAcciones(false);
+});
+
+window.addEventListener("scroll", (e) => {
+  const mAcc = $("#menuAcciones");
+  if (!mAcc || mAcc.hidden) return;
+  if (e.target && e.target.id === "menuAcciones") return;
+  cerrarMenuAcciones(false);
+}, true);
+
+window.addEventListener("resize", () => {
+  const mAcc = $("#menuAcciones");
+  if (mAcc && !mAcc.hidden) cerrarMenuAcciones(false);
+});
 
 /* =========================================================
    Categorías de productos. Se cargan desde la base de datos
