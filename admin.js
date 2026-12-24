@@ -24,7 +24,8 @@ const adm = {
   form: null,           // producto abierto en el formulario
   subiendoFoto: false,  // bloquea Guardar mientras termina de subir una foto
   plantilla: "maquina", // tipo que se edita en "Editar plantillas"
-  tab: "inicio"         // pestaña abierta (para refrescar solo lo que se ve)
+  tab: "inicio",        // pestaña abierta (para refrescar solo lo que se ve)
+  tasaManual: { valor: 0, actualizadoEn: "", actualizadoPor: "" }
 };
 
 const varianteDispAdm = v => (v && typeof v.disponible === "boolean") ? v.disponible : (Number(v && v.stock) || 0) > 0;
@@ -294,7 +295,118 @@ function suscribir() {
     .on("postgres_changes", { event: "*", schema: "public", table: "notas" }, refrescar)
     .on("postgres_changes", { event: "*", schema: "public", table: "actividad" }, refrescar)
     .on("postgres_changes", { event: "*", schema: "public", table: "tipos" }, refrescar)
+    .on("postgres_changes", { event: "*", schema: "public", table: "configuracion_catalogo" }, () => cargarTasaManual())
     .subscribe();
+}
+
+/* ---------- Tasa manual del día (configuracion_catalogo · clave 'tasa_bcv') ---------- */
+function formatoTasaManual(n) {
+  const x = Number(n);
+  if (!Number.isFinite(x) || x <= 0) return "";
+  return x.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+function pintarTasaManual() {
+  const pill = $("#tasaManualPill");
+  const input = $("#tasaManualIn");
+  const estado = $("#tasaManualEstado");
+  const btnQuitar = $("#btnQuitarTasa");
+  const t = adm.tasaManual || { valor: 0, actualizadoEn: "", actualizadoPor: "" };
+  const activa = Number(t.valor) > 0;
+
+  if (pill) {
+    pill.textContent = activa ? `1 USD = Bs. ${formatoTasaManual(t.valor)}` : "Sin configurar";
+    pill.classList.toggle("is-active", activa);
+  }
+  if (input && document.activeElement !== input) {
+    input.value = activa ? String(t.valor).replace(".", ",") : "";
+  }
+  if (btnQuitar) btnQuitar.hidden = !activa;
+  if (estado) {
+    if (activa) {
+      const por = t.actualizadoPor ? ` por ${t.actualizadoPor}` : "";
+      const cuando = t.actualizadoEn ? ` · ${fechaHora(t.actualizadoEn)}` : "";
+      estado.textContent = `Tasa activa en el catálogo público: Bs. ${formatoTasaManual(t.valor)} (actualizada${por}${cuando}).`;
+    } else {
+      estado.textContent = "Aún no hay una tasa guardada. El catálogo mostrará los precios en USD y «Por confirmar» en bolívares hasta que guardes una tasa.";
+    }
+  }
+}
+
+async function cargarTasaManual() {
+  if (!sb || !adm.usuaria) return;
+  try {
+    const { data, error } = await sb
+      .from("configuracion_catalogo")
+      .select("clave, valor, actualizado_en, actualizado_por")
+      .eq("clave", "tasa_bcv")
+      .maybeSingle();
+    if (error) throw error;
+    const raw = data && data.valor != null ? String(data.valor).replace(",", ".").trim() : "";
+    const num = raw ? Number(raw) : 0;
+    adm.tasaManual = {
+      valor: Number.isFinite(num) && num > 0 ? num : 0,
+      actualizadoEn: (data && data.actualizado_en) || "",
+      actualizadoPor: (data && data.actualizado_por) || "",
+    };
+    if (typeof fijarTasaPedidos === "function") fijarTasaPedidos(adm.tasaManual.valor);
+    pintarTasaManual();
+  } catch (err) {
+    const estado = $("#tasaManualEstado");
+    if (estado) estado.textContent = "No se pudo leer la tasa guardada: " + (err.message || "error");
+  }
+}
+
+async function guardarTasaManual(e) {
+  if (e) e.preventDefault();
+  const input = $("#tasaManualIn");
+  const btn = $("#btnGuardarTasa");
+  const raw = String((input && input.value) || "").trim().replace(/\s+/g, "").replace(",", ".");
+  const num = Number(raw);
+  if (!raw || !Number.isFinite(num) || num <= 0 || num > 10000000) {
+    toast("Escribe una tasa válida mayor que 0 (ej. 450,00)");
+    if (input) input.focus();
+    return;
+  }
+  const sesion = await asegurarSesion();
+  if (!sesion) return;
+
+  const valorRedondeado = Math.round((num + Number.EPSILON) * 10000) / 10000;
+  if (btn) btn.disabled = true;
+  try {
+    const { error } = await sb
+      .from("configuracion_catalogo")
+      .upsert({ clave: "tasa_bcv", valor: String(valorRedondeado) }, { onConflict: "clave" });
+    if (error) throw error;
+    await cargarTasaManual();
+    toast(`Tasa guardada: Bs. ${formatoTasaManual(valorRedondeado)} · Sincronizada en el catálogo ✔`);
+  } catch (err) {
+    if (esErrorDeSesion(err)) {
+      await salir("Tu sesión expiró. Vuelve a iniciar sesión.");
+      return;
+    }
+    toast("No se pudo guardar la tasa: " + (err.message || "error"));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function limpiarTasaManual() {
+  if (!confirm("¿Quitar la tasa manual actual? El catálogo mostrará «Por confirmar» en bolívares hasta que coloques una nueva.")) return;
+  const sesion = await asegurarSesion();
+  if (!sesion) return;
+  try {
+    const { error } = await sb
+      .from("configuracion_catalogo")
+      .upsert({ clave: "tasa_bcv", valor: null }, { onConflict: "clave" });
+    if (error) throw error;
+    const input = $("#tasaManualIn");
+    if (input) input.value = "";
+    await cargarTasaManual();
+    toast("Tasa manual quitada");
+  } catch (err) {
+    toast("No se pudo quitar la tasa: " + (err.message || "error"));
+  }
 }
 
 /* ---------- Carga y pintado ---------- */
@@ -308,6 +420,7 @@ async function cargar() {
       sb.from("tipos").select("*"),
       sb.from("actividad").select("*").order("creado_en", { ascending: false }).limit(40),
       sb.from("notas").select("*").order("creado_en", { ascending: false }).limit(200),
+      cargarTasaManual(),
     ]);
     for (const r of [p, t, a, n]) if (r.error) throw r.error;
     adm.productos = p.data || [];
@@ -1390,6 +1503,7 @@ document.addEventListener("click", (e) => {
   const t = e.target;
   if (t.closest("#loginLogoBtn")) return animarLogoLogin(true);
   if (t.closest("#btnVerPass")) return alternarVerPassword();
+  if (t.closest("#btnQuitarTasa")) return limpiarTasaManual();
   const inicioIr = t.closest("[data-inicio-ir]");
   if (inicioIr && inicioIr.dataset.inicioIr === "nueva-cashea") {
     irA("cashea-merceria");
@@ -1539,6 +1653,7 @@ document.addEventListener("submit", (e) => {
   e.preventDefault();
   const id = e.target.id;
   if (id === "loginForm") return iniciarSesion(e);
+  if (id === "formTasaManual") return guardarTasaManual(e);
   if (id === "formProd") return guardarProducto(e);
   if (id === "formPlantillas") return guardarPlantilla(e);
   if (id === "formNota") return agregarNota(e);

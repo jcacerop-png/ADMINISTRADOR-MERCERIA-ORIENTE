@@ -3371,3 +3371,150 @@ body.panel .panel-main {
   }
 }
 
+/* =========================================================
+   v20 · Tasa Manual del Día + Validación de 4 Imágenes Carrusel
+   ========================================================= */
+.tasa-manual-card {
+  margin-top: 16px;
+  border-color: rgba(250, 204, 21, .45);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tasa-manual-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tasa-manual-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 800;
+  border: 1.5px solid var(--line);
+  background: rgba(255, 255, 255, .04);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tasa-manual-pill.is-active {
+  border-color: var(--acc);
+  background: rgba(250, 204, 21, .16);
+  color: var(--acc);
+}
+:root[data-theme="claro"] .tasa-manual-pill.is-active {
+  background: #FEF9C3;
+  color: #854D0E;
+  border-color: #EAB308;
+}
+.tasa-manual-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tasa-manual-field {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.tasa-manual-field input {
+  font-size: 18px;
+  font-weight: 800;
+  padding: 11px 16px;
+}
+.tasa-manual-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.car-validacion {
+  margin-top: 12px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: rgba(255, 255, 255, .03);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.car-validacion.is-ok {
+  border-color: rgba(34, 197, 94, .5);
+  background: rgba(34, 197, 94, .12);
+  color: var(--ink);
+}
+:root[data-theme="claro"] .car-validacion.is-ok {
+  background: #DCFCE7;
+  border-color: #22C55E;
+  color: #14532D;
+}
+.car-validacion.is-error {
+  border-color: rgba(239, 68, 68, .65);
+  background: rgba(239, 68, 68, .13);
+  color: #FCA5A5;
+}
+.car-validacion.is-error strong {
+  color: #F87171;
+  font-size: 14.5px;
+}
+:root[data-theme="claro"] .car-validacion.is-error {
+  background: #FEE2E2;
+  border-color: #EF4444;
+  color: #991B1B;
+}
+:root[data-theme="claro"] .car-validacion.is-error strong {
+  color: #B91C1C;
+}
+.car-val-sub {
+  font-size: 12.5px;
+  opacity: .92;
+}
+.car-dim-row {
+  padding: 0 8px 4px;
+  display: flex;
+  justify-content: center;
+}
+.car-dim-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+.car-dim-badge.ok {
+  border-color: rgba(34, 197, 94, .5);
+  background: rgba(34, 197, 94, .14);
+  color: #22C55E;
+}
+:root[data-theme="claro"] .car-dim-badge.ok {
+  background: #DCFCE7;
+  color: #166534;
+}
+.car-dim-badge.err {
+  border-color: rgba(239, 68, 68, .55);
+  background: rgba(239, 68, 68, .14);
+  color: #F87171;
+}
+:root[data-theme="claro"] .car-dim-badge.err {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+@media (max-width: 640px) {
+  .tasa-manual-btns {
+    width: 100%;
+  }
+  .tasa-manual-btns .btn {
+    flex: 1;
+  }
+}
+
+

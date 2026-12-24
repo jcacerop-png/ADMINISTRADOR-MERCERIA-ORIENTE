@@ -144,12 +144,20 @@ function pintarCalculadora() {
   pintarFotoCalc();
 }
 
-// Toma la tasa de la venta Cashea más reciente que tenga tasa
+// Toma la tasa manual configurada en Inicio o, si no hay, la última venta Cashea con tasa
 async function sincronizarTasaCalc() {
+  if (typeof adm !== "undefined" && adm.tasaManual && adm.tasaManual.valor > 0) {
+    calc.tasa = formatoBs(Number(adm.tasaManual.valor));
+    const tasa = document.getElementById("calcTasa");
+    if (tasa) tasa.value = calc.tasa;
+    pintarTotalesCalc();
+    toast(`Tasa tomada del panel manual: ${calc.tasa} Bs`);
+    return;
+  }
   // Si nunca se abrió una pestaña de Cashea, las ventas aún no están cargadas: se piden ahora
   if (!(adm.cashea || []).length && typeof refrescarCashea === "function") await refrescarCashea();
   const ultima = (adm.cashea || []).find(v => Number(v.tasa) > 0);
-  if (!ultima) return toast("Aún no hay una venta Cashea con tasa. Escribe la tasa del día.");
+  if (!ultima) return toast("Aún no hay una tasa guardada. Coloca la tasa en Inicio o escríbela aquí.");
   calc.tasa = formatoBs(Number(ultima.tasa));
   const tasa = document.getElementById("calcTasa");
   if (tasa) tasa.value = calc.tasa;

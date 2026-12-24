@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Mercería Oriente · Administración</title>
   <link rel="icon" href="logo.png">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ve.dolarapi.com https://pydolarve.org https://open.er-api.com; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; object-src 'none'">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -169,59 +169,27 @@
           </div>
         </div>
 
-        <div class="inicio-opciones" id="inicioOpciones">
-          <button type="button" class="card opcion-inicio opcion-pedidos" data-tab="pedidos">
-            <span class="opcion-icono">🛍️</span>
-            <div style="flex:1;min-width:0">
-              <strong style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                <span>Pedidos en vivo</span>
-                <span class="ped-nav-badge tabular" id="inicioPedidosBadge" hidden>0</span>
-              </strong>
-              <small>Cola FIFO, aceptar, condiciones, rechazar y WhatsApp</small>
-            </div>
-          </button>
-          <button type="button" class="card opcion-inicio" data-tab="calculadora">
-            <span class="opcion-icono">🧮</span>
+        <!-- Tasa manual del día (reemplaza las tarjetas de acceso rápido; no se usa tasa automática) -->
+        <div class="card tasa-manual-card" id="tasaManualCard">
+          <div class="tasa-manual-head">
             <div>
-              <strong>Calculadora de venta</strong>
-              <small>Suma productos, IVA 16% e inicial (40% o editable)</small>
+              <span class="eyebrow">Tasa de cambio manual</span>
+              <h3>Tasa del día (Bs. por 1 USD)</h3>
+              <p class="hint" style="margin:4px 0 0">No se usa tasa automática. El valor que guardes aquí se actualiza en vivo en el catálogo público, carrito y pedidos.</p>
             </div>
-          </button>
-          <button type="button" class="card opcion-inicio" data-tab="cashea-merceria">
-            <span class="opcion-icono">🏪</span>
-            <div>
-              <strong>Mercería Oriente</strong>
-              <small>Ventas Cashea de Mercería Oriente</small>
+            <span class="tasa-manual-pill tabular" id="tasaManualPill">Sin configurar</span>
+          </div>
+          <form id="formTasaManual" class="tasa-manual-form" novalidate>
+            <label class="tasa-manual-field">
+              <span>1 USD equivale a (Bs.)</span>
+              <input id="tasaManualIn" class="input tabular" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej. 450,00" required>
+            </label>
+            <div class="tasa-manual-btns">
+              <button type="submit" class="btn" id="btnGuardarTasa">Guardar tasa</button>
+              <button type="button" class="btn ghost" id="btnQuitarTasa" hidden>Quitar tasa</button>
             </div>
-          </button>
-          <button type="button" class="card opcion-inicio" data-tab="cashea-decocintas">
-            <span class="opcion-icono">🎀</span>
-            <div>
-              <strong>DECOCINTAS</strong>
-              <small>Ventas Cashea de DECOCINTAS</small>
-            </div>
-          </button>
-          <button type="button" class="card opcion-inicio" data-tab="cashea-caracas">
-            <span class="opcion-icono">🏙️</span>
-            <div>
-              <strong>Caracas</strong>
-              <small>Ventas Cashea de Caracas</small>
-            </div>
-          </button>
-          <button type="button" class="card opcion-inicio" data-tab="catalogo">
-            <span class="opcion-icono">📦</span>
-            <div>
-              <strong>Catálogo e inventario</strong>
-              <small>Productos, Excel, categorías y fotos</small>
-            </div>
-          </button>
-          <button type="button" class="card opcion-inicio" data-tab="cierre">
-            <span class="opcion-icono">📊</span>
-            <div>
-              <strong>Cierre de mes</strong>
-              <small>Totales por tienda y reporte Excel</small>
-            </div>
-          </button>
+          </form>
+          <p class="muted small" id="tasaManualEstado" style="margin-top:8px">Cargando tasa guardada…</p>
         </div>
 
         <h3 class="sub-titulo" style="margin-top:18px">Estado del catálogo</h3>
@@ -421,12 +389,13 @@
           <div class="card-head">
             <div>
               <h3>Carrusel de fotos</h3>
-              <p class="hint" style="margin:4px 0 0">Fotos destacadas del catálogo. Máximo 10. Usa ▲ y ▼ para ordenarlas.</p>
+              <p class="hint" style="margin:4px 0 0">Para mostrar el <b>banner completo de ancho entero</b> se requieren <b>4 fotos visibles</b> en formato horizontal panorámico (mínimo <b>1200×500 px</b>, proporción 16:9 / 2:1). Si hay fotos verticales o de tamaños diferentes, el catálogo las mostrará automáticamente con <b>texto a la izquierda e imagen a la derecha</b>.</p>
             </div>
             <label class="btn sm" style="cursor:pointer">+ Subir fotos
               <input type="file" id="carIn" accept="image/*" multiple class="sr">
             </label>
           </div>
+          <div id="carValidacion" class="car-validacion" hidden></div>
           <p class="muted small" id="carCuenta" style="margin-top:8px"></p>
           <div class="car-grid" id="carGrid"></div>
         </div>

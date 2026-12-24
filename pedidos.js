@@ -108,38 +108,43 @@ function pedDesdeFila(r) {
   };
 }
 
-/* ---------- Tasa BCV auxiliar para el módulo de pedidos ---------- */
-async function cargarTasaBcvPedidos() {
+/* ---------- Tasa manual del día (desde configuracion_catalogo; sin API automática) ---------- */
+function fijarTasaPedidos(tasa) {
+  const n = Number(tasa);
+  ped.tasaBcv = Number.isFinite(n) && n > 0 ? pedRound2(n) : 0;
   try {
-    const cache = Number(localStorage.getItem(PED_BCV_KEY));
-    if (Number.isFinite(cache) && cache > 0) ped.tasaBcv = pedRound2(cache);
+    if (ped.tasaBcv > 0) localStorage.setItem(PED_BCV_KEY, String(ped.tasaBcv));
+    else localStorage.removeItem(PED_BCV_KEY);
   } catch { /* noop */ }
+  if (typeof adm !== "undefined" && adm.tab === "pedidos") pintarPedidos();
+}
+window.fijarTasaPedidos = fijarTasaPedidos;
 
-  const fuentes = [
-    async () => {
-      const r = await fetch("https://ve.dolarapi.com/v1/dolares/oficial", { cache: "no-store" });
-      if (!r.ok) throw new Error("HTTP");
-      const j = await r.json();
-      return Number(j && (j.promedio || j.venta || j.compra));
-    },
-    async () => {
-      const r = await fetch("https://pydolarve.org/api/v1/dollar?page=bcv", { cache: "no-store" });
-      if (!r.ok) throw new Error("HTTP");
-      const j = await r.json();
-      return Number(j && j.monitors && j.monitors.usd && j.monitors.usd.price);
-    },
-  ];
-  for (const fn of fuentes) {
-    try {
-      const t = await fn();
+async function cargarTasaBcvPedidos() {
+  if (typeof adm !== "undefined" && adm.tasaManual && adm.tasaManual.valor > 0) {
+    ped.tasaBcv = pedRound2(adm.tasaManual.valor);
+    return ped.tasaBcv;
+  }
+  if (!sb) {
+    ped.tasaBcv = 0;
+    return 0;
+  }
+  try {
+    const { data, error } = await sb
+      .from("configuracion_catalogo")
+      .select("valor")
+      .eq("clave", "tasa_bcv")
+      .maybeSingle();
+    if (!error && data && data.valor != null && String(data.valor).trim() !== "") {
+      const t = Number(String(data.valor).replace(",", "."));
       if (Number.isFinite(t) && t > 0) {
-        ped.tasaBcv = pedRound2(t);
-        try { localStorage.setItem(PED_BCV_KEY, String(ped.tasaBcv)); } catch { /* noop */ }
+        fijarTasaPedidos(t);
         return ped.tasaBcv;
       }
-    } catch { /* siguiente */ }
-  }
-  return ped.tasaBcv;
+    }
+  } catch { /* sin conexión */ }
+  fijarTasaPedidos(0);
+  return 0;
 }
 
 /* ---------- Audio y notificaciones del dispositivo ---------- */

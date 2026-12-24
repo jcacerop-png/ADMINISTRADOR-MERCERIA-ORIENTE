@@ -7,27 +7,168 @@
    ========================================================= */
 
 const MAX_CARRUSEL = 10;
-const car = { lista: [] };
+const CAR_BANNER_REQ = {
+  cantidad: 4,
+  minAncho: 1200,
+  minAlto: 500,
+  minRatio: 1.5,
+  maxRatio: 2.8,
+};
+const car = { lista: [], dims: {} };
+
+function evaluarDimCarrusel(dim) {
+  if (!dim || !dim.w || !dim.h) {
+    return { pendiente: true, ok: false, etiqueta: "Analizando tamaño…", motivo: "midiendo" };
+  }
+  const { w, h } = dim;
+  const ratio = w / h;
+  if (ratio < CAR_BANNER_REQ.minRatio) {
+    const tipo = ratio < 0.95 ? "Vertical" : "Cuadrada";
+    return {
+      pendiente: false,
+      ok: false,
+      etiqueta: `⚠ ${tipo} (${w}×${h})`,
+      motivo: `${tipo.toLowerCase()} ${w}×${h}`,
+    };
+  }
+  if (ratio > CAR_BANNER_REQ.maxRatio) {
+    return {
+      pendiente: false,
+      ok: false,
+      etiqueta: `⚠ Muy alargada (${w}×${h})`,
+      motivo: `muy alargada ${w}×${h}`,
+    };
+  }
+  if (w < CAR_BANNER_REQ.minAncho || h < CAR_BANNER_REQ.minAlto) {
+    return {
+      pendiente: false,
+      ok: false,
+      etiqueta: `⚠ Resolución baja (${w}×${h})`,
+      motivo: `resolución baja ${w}×${h} (mín. ${CAR_BANNER_REQ.minAncho}×${CAR_BANNER_REQ.minAlto})`,
+    };
+  }
+  return {
+    pendiente: false,
+    ok: true,
+    etiqueta: `✓ Banner horizontal (${w}×${h})`,
+    motivo: "válida",
+  };
+}
+
+function medirImagenUrl(url) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth || 0, h: img.naturalHeight || 0 });
+    img.onerror = () => resolve({ w: 0, h: 0 });
+    img.src = url;
+  });
+}
+
+function leerDimArchivo(file) {
+  return new Promise(resolve => {
+    const objUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const res = { w: img.naturalWidth || 0, h: img.naturalHeight || 0 };
+      URL.revokeObjectURL(objUrl);
+      resolve(res);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      resolve({ w: 0, h: 0 });
+    };
+    img.src = objUrl;
+  });
+}
+
+async function medirFotosCarrusel() {
+  const faltantes = car.lista.filter(f => f.url && !car.dims[f.url]);
+  if (!faltantes.length) return pintarValidacionCarrusel();
+  await Promise.all(faltantes.map(async f => {
+    car.dims[f.url] = await medirImagenUrl(f.url);
+  }));
+  pintarCarrusel(false);
+}
+
+function pintarValidacionCarrusel() {
+  const box = $("#carValidacion");
+  if (!box) return;
+  const activas = car.lista.filter(f => f.activo);
+  if (!activas.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+
+  const analisis = activas.map(f => {
+    const lugar = car.lista.indexOf(f) + 1;
+    const ev = evaluarDimCarrusel(car.dims[f.url]);
+    return { lugar, f, ev };
+  });
+
+  if (analisis.some(x => x.ev.pendiente)) {
+    box.hidden = false;
+    box.className = "car-validacion";
+    box.innerHTML = `<strong>Analizando dimensiones de las fotos del carrusel…</strong>`;
+    return;
+  }
+
+  const invalidas = analisis.filter(x => !x.ev.ok);
+  const cumpleCantidad = activas.length === CAR_BANNER_REQ.cantidad;
+
+  if (cumpleCantidad && invalidas.length === 0) {
+    box.hidden = false;
+    box.className = "car-validacion is-ok";
+    box.innerHTML = `
+      <strong>✔ Modo Banner Completo activado (4 de 4 fotos válidas)</strong>
+      <p>Las 4 imágenes visibles cumplen con el tamaño horizontal panorámico requerido (mínimo ${CAR_BANNER_REQ.minAncho}×${CAR_BANNER_REQ.minAlto} px, proporción 16:9 / 2:1). El catálogo público muestra el carrusel a ancho completo.</p>`;
+    return;
+  }
+
+  const detalles = [];
+  if (invalidas.length > 0) {
+    const listaErr = invalidas
+      .map(x => `Lugar ${x.lugar} (${x.ev.motivo})`)
+      .join(", ");
+    detalles.push(`<b>${invalidas.length} foto(s) visible(s) tienen un tamaño diferente al requerido:</b> ${esc(listaErr)}.`);
+  }
+  if (!cumpleCantidad) {
+    detalles.push(`Se requieren exactamente <b>${CAR_BANNER_REQ.cantidad} fotos visibles</b> en formato horizontal panorámico (mín. ${CAR_BANNER_REQ.minAncho}×${CAR_BANNER_REQ.minAlto} px) para activar el banner completo; actualmente hay <b>${activas.length} visible(s)</b>.`);
+  }
+
+  box.hidden = false;
+  box.className = "car-validacion is-error";
+  box.innerHTML = `
+    <strong>⚠ Error de tamaño para Banner Completo</strong>
+    <p>${detalles.join(" ")}</p>
+    <p class="car-val-sub">Mientras existan fotos de tamaños diferentes o no estén exactamente las 4 imágenes panorámicas, el catálogo público las mostrará automáticamente en <b>diseño dividido (texto a la izquierda + imagen completa a la derecha)</b> sin recortes.</p>`;
+}
 
 async function refrescarCarrusel() {
   if (!sb) return;
   const { data, error } = await sb.from("carrusel").select("*").order("orden", { ascending: true });
   if (error) return toast("No se pudo cargar el carrusel: " + error.message);
   car.lista = data || [];
-  pintarCarrusel();
+  pintarCarrusel(true);
 }
 
-function pintarCarrusel() {
+function pintarCarrusel(dispararMedicion = true) {
   const visibles = car.lista.filter(f => f.activo).length;
   $("#carCuenta").textContent = `${car.lista.length} de ${MAX_CARRUSEL} fotos · ${visibles} visible(s)`;
   $("#carIn").disabled = car.lista.length >= MAX_CARRUSEL;
 
-  $("#carGrid").innerHTML = car.lista.map((f, i) => `
+  $("#carGrid").innerHTML = car.lista.map((f, i) => {
+    const ev = evaluarDimCarrusel(car.dims[f.url]);
+    const dimClase = ev.pendiente ? "" : (ev.ok ? "ok" : "err");
+    return `
     <article class="car-item ${f.activo ? "" : "off"}" data-id="${esc(f.id)}" draggable="true" title="Arrastra para cambiar el orden">
       <img src="${esc(f.url)}" alt="Foto ${i + 1}" data-zoom="${esc(f.url)}">
       <div class="car-acc">
         <span class="pill ${f.activo ? "ok" : "agotado"}">${f.activo ? "Visible" : "Oculta"}</span>
         <span class="muted small">Lugar ${i + 1}</span>
+      </div>
+      <div class="car-dim-row">
+        <span class="car-dim-badge ${dimClase}">${esc(ev.etiqueta)}</span>
       </div>
       <div class="car-acc">
         <button type="button" class="btn sm ghost" data-cmover="${esc(f.id)}" data-d="-1" ${i === 0 ? "disabled" : ""} aria-label="Subir">▲</button>
@@ -38,8 +179,12 @@ function pintarCarrusel() {
         </button>
         <button type="button" class="btn sm peligro" data-cborrar="${esc(f.id)}">Quitar</button>
       </div>
-    </article>`).join("")
-    || `<p class="muted">Aún no hay fotos. Sube hasta ${MAX_CARRUSEL}: se verán de fondo en la entrada y en el banner del catálogo.</p>`;
+    </article>`;
+  }).join("")
+    || `<p class="muted">Aún no hay fotos. Sube 4 fotos horizontales (mín. 1200×500 px) para el banner completo, o cualquier foto para mostrarla con texto a la izquierda e imagen a la derecha.</p>`;
+
+  pintarValidacionCarrusel();
+  if (dispararMedicion) medirFotosCarrusel();
 }
 
 async function subirFotosCarrusel(files) {
@@ -50,11 +195,16 @@ async function subirFotosCarrusel(files) {
 
   let orden = car.lista.reduce((m, f) => Math.max(m, Number(f.orden) || 0), 0);
   let subidas = 0;
+  let conAvisoTamano = 0;
   for (const file of lista.slice(0, libres)) {
     const valida = typeof esArchivoImagen === "function" ? esArchivoImagen(file) : (file.type || "").startsWith("image/");
     if (!valida) { toast("Solo se pueden subir imágenes"); continue; }
     if (file.size > 20 * 1024 * 1024) { toast("Esa foto pesa más de 20 MB"); continue; }
     try {
+      const dimOrig = await leerDimArchivo(file);
+      const evOrig = evaluarDimCarrusel(dimOrig);
+      if (!evOrig.ok) conAvisoTamano += 1;
+
       toast("Subiendo foto…");
       const blob = await comprimir(file, 1920);
       const uid = typeof uuidSeguro === "function" ? uuidSeguro() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -75,7 +225,13 @@ async function subirFotosCarrusel(files) {
     }
   }
   await refrescarCarrusel();
-  if (subidas) toast(`${subidas} foto(s) agregadas ✔`);
+  if (subidas) {
+    toast(
+      conAvisoTamano
+        ? `${subidas} foto(s) subidas. Aviso: ${conAvisoTamano} no cumple(n) el tamaño de banner horizontal (1200×500); el catálogo usará diseño dividido.`
+        : `${subidas} foto(s) agregadas ✔`
+    );
+  }
 }
 
 // Guarda el orden nuevo: cada foto recibe su número de lugar (1, 2, 3…), así no quedan empates
