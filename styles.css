@@ -24,13 +24,13 @@ html { scroll-behavior: smooth; }
 html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--ink);
-  font: 400 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 400 15px/1.5 Arial, Helvetica, sans-serif;
   min-height: 100dvh; -webkit-font-smoothing: antialiased;
 }
 .tabular { font-variant-numeric: tabular-nums; }
 body.lock { overflow: hidden; }
 [hidden] { display: none !important; }
-h1, h2, h3, h4 { font-family: "Playfair Display", Georgia, serif; margin: 0 0 .4rem; line-height: 1.15; letter-spacing: -.01em; font-weight: 700; }
+h1, h2, h3, h4 { font-family: Arial, Helvetica, sans-serif; margin: 0 0 .4rem; line-height: 1.15; letter-spacing: -.01em; font-weight: 700; }
 h1 em { background: var(--acc); color: #0D0D0D; padding: 0 .15em; border-radius: 6px; font-style: normal; }
 p { margin: 0; }
 a { color: inherit; }
@@ -156,7 +156,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 68px; padding: 8px 0; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .logo { width: 46px; height: 46px; object-fit: contain; border-radius: 50%; }
-.marca { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 18px; line-height: 1.05; }
+.marca { font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 18px; line-height: 1.05; }
 .marca small { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 500; color: var(--muted); font-size: 12.5px; }
 .acciones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .quien { font-size: 13px; color: var(--muted); }
@@ -371,7 +371,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .zoom-nav span { font-weight: 700; min-width: 160px; text-align: center; }
 .chart-wrap { position: relative; height: 320px; }
 .rank-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.rank-big { font-family: "Playfair Display", Georgia, serif; font-size: 22px; font-weight: 700; margin-top: 6px; }
+.rank-big { font-family: Arial, Helvetica, sans-serif; font-size: 22px; font-weight: 700; margin-top: 6px; }
 .rank-big small { display: block; font-family: "Plus Jakarta Sans", sans-serif; font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 4px; }
 .rank-item { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
 
@@ -398,7 +398,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .cat-foto { display: block; aspect-ratio: 4 / 3; background: var(--foto); overflow: hidden; }
 .cat-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cat-txt { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
-.cat-txt b { font-family: "Playfair Display", Georgia, serif; font-size: 16px; }
+.cat-txt b { font-family: Arial, Helvetica, sans-serif; font-size: 16px; }
 .cat-txt small { color: var(--muted); font-size: 12.5px; }
 @media (min-width: 760px) {
   .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -538,9 +538,9 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
    v6 · Panel: tipografía Arial y texto amarillo (solo admin)
    La vista pública conserva su tipografía y sus colores.
    ====================================================== */
-body.panel { --ink: #FACC15; font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+body.panel { --ink: #FACC15; }
 :root[data-theme="claro"] body.panel { --ink: #6B4E00; }
-body.panel h1, body.panel h2, body.panel h3, body.panel .marca { font-family: "Playfair Display", Georgia, serif; }
+body.panel, body.panel * { font-family: Arial, Helvetica, sans-serif; }
 
 /* ======================================================
    v6 · Categorías, inventario y arrastrar para ordenar
