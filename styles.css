@@ -24,9 +24,10 @@ html { scroll-behavior: smooth; }
 html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--ink);
-  font: 400 15px/1.5 "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 400 15px/1.5 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   min-height: 100dvh; -webkit-font-smoothing: antialiased;
 }
+.tabular { font-variant-numeric: tabular-nums; }
 body.lock { overflow: hidden; }
 [hidden] { display: none !important; }
 h1, h2, h3, h4 { font-family: "Playfair Display", Georgia, serif; margin: 0 0 .4rem; line-height: 1.15; letter-spacing: -.01em; font-weight: 700; }
@@ -156,7 +157,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .logo { width: 46px; height: 46px; object-fit: contain; border-radius: 50%; }
 .marca { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 18px; line-height: 1.05; }
-.marca small { font-family: "Outfit", sans-serif; font-weight: 500; color: var(--muted); font-size: 12.5px; }
+.marca small { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 500; color: var(--muted); font-size: 12.5px; }
 .acciones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .quien { font-size: 13px; color: var(--muted); }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -262,7 +263,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .precio-grande { font-size: 26px; font-weight: 800; margin: 6px 0 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .info h2 { font-size: 28px; }
-.info h4 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-family: "Outfit", sans-serif; }
+.info h4 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-family: "Plus Jakarta Sans", sans-serif; }
 .desc { line-height: 1.6; }
 .vars { display: flex; flex-wrap: wrap; gap: 8px; }
 .specs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
@@ -371,7 +372,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 .chart-wrap { position: relative; height: 320px; }
 .rank-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .rank-big { font-family: "Playfair Display", Georgia, serif; font-size: 22px; font-weight: 700; margin-top: 6px; }
-.rank-big small { display: block; font-family: "Outfit", sans-serif; font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 4px; }
+.rank-big small { display: block; font-family: "Plus Jakarta Sans", sans-serif; font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 4px; }
 .rank-item { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); }
 
 /* ---------- Carrusel (administración) ---------- */
@@ -537,9 +538,9 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
    v6 · Panel: tipografía Arial y texto amarillo (solo admin)
    La vista pública conserva su tipografía y sus colores.
    ====================================================== */
-body.panel { --ink: #FACC15; }
+body.panel { --ink: #FACC15; font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
 :root[data-theme="claro"] body.panel { --ink: #6B4E00; }
-body.panel, body.panel * { font-family: Arial, Helvetica, sans-serif; }
+body.panel h1, body.panel h2, body.panel h3, body.panel .marca { font-family: "Playfair Display", Georgia, serif; }
 
 /* ======================================================
    v6 · Categorías, inventario y arrastrar para ordenar
@@ -895,6 +896,7 @@ body.panel .foto-factura-marco img { width: 100%; height: 100%; object-fit: cove
 .logo-orbita {
   --angulo-tecla: 0deg;
   position: relative;
+  align-self: center;
   width: 112px;
   height: 112px;
   border-radius: 50%;
@@ -907,6 +909,13 @@ body.panel .foto-factura-marco img { width: 100%; height: 100%; object-fit: cove
   outline: none;
   perspective: 600px;
   transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+}
+.login-cab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
 }
 .logo-orbita:hover { transform: scale(1.06); }
 .logo-orbita:active { transform: scale(.96); }
@@ -1006,7 +1015,7 @@ body.panel .foto-factura-marco img { width: 100%; height: 100%; object-fit: cove
   color: #FACC15;
   transform: scale(1.08);
 }
-.pass-icono svg, .pass-ver svg {
+.pass-icono svg, .pass-ver svg, .pass-ojo svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -1022,7 +1031,7 @@ body.panel .foto-factura-marco img { width: 100%; height: 100%; object-fit: cove
   padding: 11px 10px;
   flex: 1;
 }
-.pass-ver {
+.pass-ver, .pass-ojo {
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -1032,7 +1041,7 @@ body.panel .foto-factura-marco img { width: 100%; height: 100%; object-fit: cove
   place-items: center;
   transition: color .2s;
 }
-.pass-ver:hover, .pass-ver.viendo { color: #FACC15; }
+.pass-ver:hover, .pass-ver.viendo, .pass-ojo:hover, .pass-ojo.viendo { color: #FACC15; }
 
 .pass-energia {
   height: 5px;
@@ -2840,3 +2849,525 @@ body.panel .panel-main {
     border-top: 2px solid #1F3864;
   }
 }
+
+/* =========================================================
+   v19 · Fotos sin recortes en Admin + Módulo de Pedidos en Vivo
+   ========================================================= */
+.prod-adm .foto,
+.foto-pf,
+.foto-base-preview,
+.pick .thumbn {
+  background: #FFFFFF;
+}
+.prod-adm .foto {
+  position: relative;
+  aspect-ratio: 1 / 1;
+}
+.prod-adm .foto img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  object-fit: contain;
+}
+.prod-adm .foto .sin-foto {
+  color: #52525B;
+}
+.foto-pf img,
+.foto-base-preview img,
+.pick .thumbn img,
+.car-item img {
+  object-fit: contain;
+  background: #FFFFFF;
+  padding: 6px;
+}
+
+/* Badges de pedidos en menú lateral, barra móvil e Inicio */
+.ped-nav-badge {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.opcion-inicio.opcion-pedidos {
+  border-color: rgba(250, 204, 21, .45);
+}
+.tabbar button.tabbar-pedidos {
+  position: relative;
+}
+.tabbar-dot {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* Campana de notificaciones + Popover fijo (sin recortes por overflow lateral) */
+.notif-wrap {
+  position: relative;
+}
+.notif-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.notif-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.notif-btn.has-new {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+:root[data-theme="claro"] .notif-btn.has-new {
+  color: #9A6B00;
+  border-color: #D4AF37;
+  background: #FEF9C3;
+}
+.notif-dot {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #EF4444;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.notif-popover {
+  position: fixed;
+  left: 262px;
+  bottom: 20px;
+  width: 356px;
+  max-width: calc(100vw - 280px);
+  max-height: 75vh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--acc);
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: var(--sombra-alta);
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.notif-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.ped-sound-lbl {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.notif-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(250, 204, 21, .04);
+}
+.notif-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.notif-item-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Banner de pedido nuevo entrante en vivo */
+.order-alert-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, .16), rgba(212, 175, 55, .06));
+  border: 1.5px solid var(--acc);
+  box-shadow: var(--sombra);
+}
+.order-alert-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.order-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ped-ico {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+:root[data-theme="claro"] .ped-ico {
+  stroke: #9A6B00;
+}
+
+/* Vista de Pedidos · Cola FIFO */
+.ped-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ped-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ped-kpi-dest {
+  border-color: var(--acc);
+}
+.ped-setup-box code {
+  background: rgba(250, 204, 21, .14);
+  color: var(--ink);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.fifo-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.order-fifo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.order-fifo-card.is-pending {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, .28), var(--sombra);
+}
+.order-fifo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+.order-fifo-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.order-queue-pos {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, .16);
+  color: var(--acc);
+  border: 1px solid rgba(250, 204, 21, .4);
+}
+:root[data-theme="claro"] .order-queue-pos {
+  background: #FEF9C3;
+  color: #854D0E;
+  border-color: #EAB308;
+}
+.order-code-big {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.ped-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+}
+.ped-badge-pending {
+  background: rgba(250, 204, 21, .15);
+  color: #FACC15;
+  border-color: rgba(250, 204, 21, .45);
+}
+:root[data-theme="claro"] .ped-badge-pending {
+  background: #FEF9C3;
+  color: #854D0E;
+  border-color: #EAB308;
+}
+.ped-badge-ok {
+  background: rgba(34, 197, 94, .16);
+  color: #22C55E;
+  border-color: rgba(34, 197, 94, .45);
+}
+:root[data-theme="claro"] .ped-badge-ok {
+  background: #DCFCE7;
+  color: #166534;
+  border-color: #22C55E;
+}
+.ped-badge-cond {
+  background: rgba(59, 130, 246, .16);
+  color: #60A5FA;
+  border-color: rgba(59, 130, 246, .45);
+}
+:root[data-theme="claro"] .ped-badge-cond {
+  background: #DBEAFE;
+  color: #1D4ED8;
+  border-color: #3B82F6;
+}
+.ped-badge-rej {
+  background: rgba(239, 68, 68, .16);
+  color: #F87171;
+  border-color: rgba(239, 68, 68, .45);
+}
+:root[data-theme="claro"] .ped-badge-rej {
+  background: #FEE2E2;
+  color: #B91C1C;
+  border-color: #EF4444;
+}
+
+.order-fifo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+}
+.order-fifo-client {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+}
+.order-fifo-items {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(255, 255, 255, .02);
+}
+:root[data-theme="claro"] .order-fifo-items {
+  background: #FAFAFA;
+}
+.order-fifo-item-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--line);
+}
+.order-fifo-item-row:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.order-fifo-totals {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1.5px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+:root[data-theme="claro"] .order-fifo-totals span[style*="var(--acc)"] {
+  color: #9A6B00 !important;
+}
+.order-cond-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(59, 130, 246, .45);
+  background: rgba(59, 130, 246, .1);
+  font-size: 13.5px;
+}
+.order-reject-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(239, 68, 68, .5);
+  background: rgba(239, 68, 68, .12);
+  font-size: 13.5px;
+}
+.reject-heading {
+  color: #D91E36 !important;
+  font-size: 26px;
+}
+.order-fifo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.order-fifo-right-acc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ped-info-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .025);
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+:root[data-theme="claro"] .ped-info-box {
+  background: #F8F8F7;
+}
+.ped-info-box.is-warn {
+  border-color: rgba(250, 204, 21, .5);
+  background: rgba(250, 204, 21, .1);
+}
+.ped-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.ped-table th,
+.ped-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.ped-table th {
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .notif-btn-lbl {
+    display: none;
+  }
+  .notif-popover {
+    left: 12px;
+    right: 12px;
+    top: 64px;
+    bottom: auto;
+    width: auto;
+    max-width: none;
+  }
+  .order-fifo-grid {
+    grid-template-columns: 1fr;
+  }
+  .order-fifo-actions .btn {
+    flex: 1 1 auto;
+  }
+  .order-fifo-right-acc {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-end;
+  }
+}
+
+/* Recibo imprimible de pedido (aislado de cierre-print-area) */
+.print-area {
+  display: none;
+}
+@media print {
+  body.printing-pedido .cierre-print-area {
+    display: none !important;
+  }
+  body:not(.printing-pedido) .print-area {
+    display: none !important;
+  }
+  body.printing-pedido .print-area {
+    display: block !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    color: #111111 !important;
+    padding: 16px;
+  }
+  .print-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #111111;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-size: 13px;
+  }
+  .print-table th,
+  .print-table td {
+    border: 1px solid #CBD5E1;
+    padding: 7px 9px;
+    text-align: left;
+  }
+  .print-totals {
+    text-align: right;
+    font-size: 15px;
+    margin-top: 10px;
+  }
+}
+

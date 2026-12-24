@@ -7,10 +7,10 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Mercería Oriente · Administración</title>
   <link rel="icon" href="logo.png">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://ve.dolarapi.com https://pydolarve.org https://open.er-api.com; base-uri 'self'; object-src 'none'">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="panel">
@@ -97,6 +97,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
           <span>Inicio</span>
         </button>
+        <button data-tab="pedidos">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span>Pedidos</span>
+          <span class="ped-nav-badge tabular" id="navCountPedidos" hidden>0</span>
+        </button>
         <button data-tab="calculadora">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h1.5M12.5 12h1.5M8 16h1.5M12.5 16h1.5"/></svg>
           <span>Calculadora de venta</span>
@@ -132,6 +137,14 @@
         </button>
       </nav>
       <div class="acciones">
+        <div class="notif-wrap">
+          <button type="button" class="btn ghost sm notif-btn" id="notifBellBtn" aria-label="Notificaciones de pedidos" aria-expanded="false" title="Pedidos entrantes y alertas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9z"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
+            <span class="notif-btn-lbl">Alertas</span>
+            <span class="notif-dot tabular" id="notifBadge" hidden>0</span>
+          </button>
+          <div class="notif-popover" id="notifPopover" hidden role="region" aria-label="Notificaciones de pedidos"></div>
+        </div>
         <span class="quien" id="quien"></span>
         <button class="btn ghost sm" data-tema aria-label="Cambiar tema">🌙 Tema oscuro</button>
         <button class="btn ghost sm" data-action="salir">Salir</button>
@@ -139,6 +152,7 @@
     </aside>
 
     <main class="wrap panel-main">
+      <div class="order-alert-bar" id="orderAlertBar" hidden role="alert"></div>
 
       <!-- INICIO -->
       <section data-view="inicio" class="view">
@@ -146,15 +160,26 @@
           <div>
             <span class="eyebrow">Resumen</span>
             <h1 id="saludo"></h1>
-            <p class="muted small">Gestiona ventas Cashea, calculadora, inventario y catálogo en tiempo real con Supabase.</p>
+            <p class="muted small">Gestiona pedidos en tiempo real, ventas Cashea, calculadora, inventario y catálogo con Supabase.</p>
           </div>
           <div class="inicio-cta">
-            <button type="button" class="btn sm" data-inicio-ir="nueva-cashea">+ Nueva venta Cashea</button>
+            <button type="button" class="btn sm" data-tab="pedidos">🛍 Ver pedidos</button>
+            <button type="button" class="btn ghost sm" data-inicio-ir="nueva-cashea">+ Nueva venta Cashea</button>
             <button type="button" class="btn ghost sm" data-action="nuevo">+ Nuevo producto</button>
           </div>
         </div>
 
         <div class="inicio-opciones" id="inicioOpciones">
+          <button type="button" class="card opcion-inicio opcion-pedidos" data-tab="pedidos">
+            <span class="opcion-icono">🛍️</span>
+            <div style="flex:1;min-width:0">
+              <strong style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span>Pedidos en vivo</span>
+                <span class="ped-nav-badge tabular" id="inicioPedidosBadge" hidden>0</span>
+              </strong>
+              <small>Cola FIFO, aceptar, condiciones, rechazar y WhatsApp</small>
+            </div>
+          </button>
           <button type="button" class="card opcion-inicio" data-tab="calculadora">
             <span class="opcion-icono">🧮</span>
             <div>
@@ -212,6 +237,11 @@
             <ul class="lista" id="feed" style="margin-top:10px"></ul>
           </div>
         </div>
+      </section>
+
+      <!-- PEDIDOS EN VIVO (COLA FIFO) -->
+      <section data-view="pedidos" class="view" hidden>
+        <div id="pedidosContenido"></div>
       </section>
 
       <!-- CALCULADORA DE VENTA -->
@@ -473,9 +503,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>
         <span>Inicio</span>
       </button>
+      <button data-tab="pedidos" class="tabbar-pedidos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        <span>Pedidos</span>
+        <span class="tabbar-dot tabular" id="tabCountPedidos" hidden>0</span>
+      </button>
       <button data-tab="calculadora">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h1.5M12.5 12h1.5M8 16h1.5M12.5 16h1.5"/></svg>
-          <span>Calculadora de venta</span>
+          <span>Calculadora</span>
         </button>
       <button data-tab="catalogo">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -502,6 +537,7 @@
 
   <div id="modal" class="modal" hidden><div class="sheet" role="dialog" aria-modal="true"></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="print-area" id="printArea" aria-hidden="true"></div>
 
   <!-- Librerías (versiones fijas) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -522,5 +558,6 @@
   <script src="cierre.js"></script>
   <script src="excel-cashea.js"></script>
   <script src="analitica.js"></script>
+  <script src="pedidos.js"></script>
 </body>
 </html>

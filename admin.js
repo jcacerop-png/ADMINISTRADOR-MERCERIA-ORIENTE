@@ -191,6 +191,7 @@ async function entrarPanelConTransicion() {
 
   $("#quien").textContent = `Sesión: ${adm.usuaria}`;
   suscribir();
+  if (typeof iniciarMonitorPedidos === "function") iniciarMonitorPedidos();
   const promesaCarga = cargar();
   await new Promise(r => setTimeout(r, 950));
 
@@ -214,11 +215,13 @@ async function entrarPanel() {
   $("#app").hidden = false;
   $("#quien").textContent = `Sesión: ${adm.usuaria}`;
   suscribir();
+  if (typeof iniciarMonitorPedidos === "function") iniciarMonitorPedidos();
   irA("inicio");
   await cargar();
 }
 
 async function salir(aviso = "") {
+  if (typeof detenerMonitorPedidos === "function") detenerMonitorPedidos();
   try {
     sb.removeAllChannels();
     await sb.auth.signOut();
@@ -327,6 +330,7 @@ async function cargar() {
 
 // Cada pestaña nueva se refresca solo cuando se abre (o cuando llegan cambios en vivo)
 function alEntrarTab(tab) {
+  if (tab === "pedidos" && typeof refrescarPedidos === "function") refrescarPedidos(false);
   if (tab === "calculadora" && typeof pintarCalculadora === "function") pintarCalculadora();
   if (tab === "carrusel") {
     if (typeof refrescarCarrusel === "function") refrescarCarrusel();
@@ -344,6 +348,7 @@ const VISTA_DE_TAB = { "cashea-merceria": "cashea", "cashea-decocintas": "cashea
 
 function irA(tab) {
   adm.tab = tab;
+  if (typeof alternarPopoverNotif === "function") alternarPopoverNotif(false);
   const vista = VISTA_DE_TAB[tab] || tab;
   $$("[data-view]").forEach(v => (v.hidden = v.dataset.view !== vista));
   $$("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
@@ -356,9 +361,11 @@ function pintarInicio() {
   const sinStock = publicados.filter(p => stockDe(p) === 0).length;
   const sinFoto = adm.productos.filter(p => !fotoDe(p)).length;
   const ocultos = adm.productos.length - publicados.length;
+  const pedPend = typeof contarPedidosPendientes === "function" ? contarPedidosPendientes() : 0;
 
   $("#saludo").textContent = `Hola, ${adm.usuaria}`;
   $("#kpis").innerHTML = [
+    kpi("Pedidos pendientes", pedPend, `data-tab="pedidos" title="Abrir cola de pedidos en vivo" style="cursor:pointer${pedPend > 0 ? ";border-color:var(--acc)" : ""}"`),
     kpi("Publicados", publicados.length, 'data-kpi-estado="publicados" title="Ver productos publicados" style="cursor:pointer"'),
     kpi("Sin existencias", sinStock, 'data-kpi-estado="agotados" title="Ver productos sin existencias" style="cursor:pointer"'),
     kpi("Sin foto", sinFoto, 'data-kpi-estado="sin-foto" title="Ver productos sin foto" style="cursor:pointer"'),
